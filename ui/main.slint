@@ -1,0 +1,155 @@
+import { Slider, ScrollView } from "std-widgets.slint";
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> accent;
+    in property <image> icon;
+    if root.icon.width > 0: Image { width:19px; height:19px;source:root.icon;colorize:root.accent ? #08181a : #d5dfec; }
+    callback hit();
+    height: 34px;
+    min-width: 36px;
+    preferred-width: caption.preferred-width + 22px;
+    border-radius: 8px;
+    background: accent ? (touch.has-hover ? #9cfae6 : #60e5ce) : touch.has-hover ? #313949 : #1d2330;
+    caption := Text { text: root.label; color: root.accent ? #091819 : #e0e6ef; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => {root.hit();} }
+}
+export component Main inherits Window {
+    title: "Luma  ·  " + file;
+    background: #0e1118;
+    preferred-width: 1080px;
+    preferred-height: 680px;
+    min-width: 760px;
+    min-height: 460px;
+    in property <image> frame;
+    in property <string> file: "本地播放器";
+    in property <string> info;
+    in property <string> notice;
+    in property <bool> debug-mode;
+    in property <int> fps;
+    in property <string> clock: "00:00";
+    in property <string> total: "00:00";
+    in property <string> decoder: "自动";
+    in property <string> speed: "1 倍";
+    in property <string> tracks;
+    in property <[string]> files;
+    in property <int> current: -1;
+    in property <bool> paused: true;
+    in property <bool> full;
+    in property <bool> hidden;
+    in property <float> position;
+    in property <float> volume: 80;
+    in property <int> panel;
+    out property <length> video-width: screen.width;
+    out property <length> video-height: screen.height;
+    callback action(string);
+    callback select(int);
+    callback adjust(string,float);
+    VerticalLayout {
+        if !root.full: Rectangle {
+            height: 54px;
+            HorizontalLayout {
+                padding: 10px; spacing: 10px;
+                Image {width:24px;source:@image-url("icons/brand.svg");colorize:#60e5ce;}
+                Text {text:"LUMA"; color:#60e5ce; font-size:17px; font-weight:800; width:98px;}
+                Text {text:root.file; horizontal-alignment:center; overflow:elide; color:#c2cbdb; font-size:14px;}
+                Chip {width:110px;label:"+  打开文件"; hit=>{root.action("open");}}
+            }
+        }
+        HorizontalLayout {
+            screen := Rectangle {
+                background:#05070b; horizontal-stretch:1; clip:true;
+                Image {source:root.frame; image-fit:contain;}
+                TouchArea {double-clicked=>{root.action("full");} moved=>{root.action("wake");}}
+                if root.current < 0: VerticalLayout {
+                    alignment:center; spacing:16px;
+                    Image {height:62px;source:@image-url("icons/brand.svg");colorize:#60e5ce;}
+                    Text {text:"拖入本地视频"; color:#f7f8ff; font-size:22px;horizontal-alignment:center;}
+                    Text {text:"MP4   ·   MKV   ·   MOV   ·   AVI   ·   WebM";color:#8893a9;font-size:13px;horizontal-alignment:center;}
+                    HorizontalLayout {alignment:center; Chip {label:"   选择文件    Ctrl+O   ";accent:true;hit=>{root.action("open");}}}
+                }
+                if root.debug-mode: Rectangle {
+                    x:14px; y:root.notice == "" ? 14px : 76px;
+                    width:146px; height:36px; border-radius:7px; background:#08141cec;
+                    Text {text:"实时  " + root.fps + " FPS";color:#60e5ce;font-size:16px;font-weight:700;horizontal-alignment:center;vertical-alignment:center;}
+                }
+                if root.notice != "": Rectangle {
+                    x:14px;y:14px;width:parent.width - 28px;height:54px;border-radius:10px;background:#242d3aed;
+                    Text {text:root.notice;color:#e8faf7;horizontal-alignment:center;wrap:word-wrap;font-size:13px;}
+                }
+            }
+            if root.panel != 0: Rectangle {
+                width:268px; background:#141924;
+                VerticalLayout {
+                    padding:12px;spacing:10px;
+                    HorizontalLayout {Text {text:root.panel == 1 ? "播放列表" : "播放设置";color:white;font-weight:700;} Chip {width:38px;icon:@image-url("icons/close.svg");hit=>{root.action("close");}}}
+                    if root.panel == 1: ScrollView {
+                        VerticalLayout {spacing:5px;
+                            for item[i] in root.files : Chip {label:item;accent:i == root.current;hit=>{root.select(i);}}
+                            Rectangle {vertical-stretch:1;}
+                        }
+                    }
+                    if root.panel == 2: ScrollView {
+                        VerticalLayout {spacing:7px;padding-right:12px;
+                            Text {text:root.info;color:#aebad0;font-size:12px;wrap:word-wrap;}
+                            Chip {label:root.debug-mode ? "调试模式  ·  已开启   F3" : "调试模式  ·  已关闭   F3";accent:root.debug-mode;hit=>{root.action("debug");}}
+                            Text {text:"视频解码";color:#60e5ce;}
+                            HorizontalLayout {spacing:4px;
+                                Chip {label:"自动";hit=>{root.action("auto");}}
+                                Chip {label:"软解";hit=>{root.action("soft");}}
+                                Chip {label:"硬解";hit=>{root.action("hard");}}
+                            }
+                            Text {text:root.tracks;color:#c7d1df;font-size:12px;wrap:word-wrap;}
+                            HorizontalLayout {spacing:4px;
+                                Chip {label:"音轨";hit=>{root.action("aid");}}
+                                Chip {label:"字幕";hit=>{root.action("sid");}}
+                                Chip {label:"外挂";hit=>{root.action("sub");}}
+                            }
+                            HorizontalLayout {spacing:4px;
+                                Chip {label:"逐帧";hit=>{root.action("step");}}
+                                Chip {label:"截图";hit=>{root.action("shot");}}
+                                Chip {label:"旋转";hit=>{root.action("rotate");}}
+                            }
+                            Chip {label:"上下各裁剪 10% / 取消";hit=>{root.action("crop");}}
+                            for item[i] in ["音频延迟","字幕延迟","亮度","对比度","饱和度","色相"]: HorizontalLayout {
+                                spacing:5px;
+                                Text {text:item;color:#c7d1df;font-size:13px;}
+                                Chip {width:38px;icon:@image-url("icons/minus.svg");hit=>{root.adjust("minus",i);}}
+                                Chip {width:38px;icon:@image-url("icons/plus.svg");hit=>{root.adjust("plus",i);}}
+                            }
+                            Chip {label:"重置画面与延迟";hit=>{root.action("reset");}}
+                            Rectangle {vertical-stretch:1;}
+                        }
+                    }
+                }
+            }
+        }
+        if !root.hidden: Rectangle {
+            height:94px;
+            VerticalLayout {padding:12px;spacing:5px;
+                HorizontalLayout {spacing:12px;
+                    Text {text:root.clock;color:#ccd5e3;font-size:12px;}
+                    Slider {horizontal-stretch:1;value:root.position;maximum:100;changed(v)=>{root.adjust("seek",v);}}
+                    Text {text:root.total;color:#ccd5e3;font-size:12px;}
+                }
+                HorizontalLayout {spacing:7px;
+                    Chip {width:38px;icon:@image-url("icons/list.svg");hit=>{root.action("list");}}
+                    Chip {width:38px;icon:@image-url("icons/prev.svg");hit=>{root.action("prev");}}
+                    Chip {width:48px;icon:root.paused ? @image-url("icons/play.svg") : @image-url("icons/pause.svg");accent:true;hit=>{root.action("pause");}}
+                    Chip {width:38px;icon:@image-url("icons/next.svg");hit=>{root.action("next");}}
+                    Chip {label:"音量";hit=>{root.action("mute");}}
+                    Slider {width:88px;value:root.volume;maximum:100;changed(v)=>{root.adjust("volume",v);}}
+                    Rectangle {horizontal-stretch:1;}
+                    Chip {label:root.decoder;hit=>{root.action("settings");}}
+                    Chip {width:78px;label:root.speed;hit=>{root.action("speed");}}
+                    Chip {label:"设置";hit=>{root.action("settings");}}
+                    Chip {label:root.full ? "退出全屏" : "全屏";hit=>{root.action("full");}}
+                }
+            }
+        }
+    }
+}
+
+
+
+
